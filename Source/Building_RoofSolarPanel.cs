@@ -4,17 +4,33 @@ using Verse;
 
 namespace GravshipRoofSolar
 {
-    // 지붕 위에 얹힌 패널. 평소엔 그리지 않고(아래 가구를 가리지 않게), 선택·전력 오버레이·해체/건설 지정 중에만 옅게 그린다.
+    // 지붕 위에 얹힌 패널. 평소엔 그리지 않고(아래 가구를 가리지 않게), 선택·토글·해체/패널 건설 지정 중에만 옅게 그린다.
     // 배치 중 고스트와 건설 중 프레임은 바닐라 Blueprint/Frame 이 따로 그린다.
     // Print 에서 본체를 빼 맵 메시에 상시 그려지지 않게 하고, 실시간 그리기는 직접 한다.
+    // 바닐라 전선 오버레이 무늬(TransmitterAtlas)의 옅은 판. 재질은 메인 스레드에서 만들어야 해서 시작 때 한 번 만든다
+    [StaticConstructorOnStartup]
+    public static class FaintWire
+    {
+        public const float Alpha = 0.2f;
+        public static readonly Graphic Graphic;
+
+        static FaintWire()
+        {
+            Graphic g = GraphicDatabase.Get<Graphic_Single>("Things/Special/Power/TransmitterAtlas", ShaderDatabase.MetaOverlay, Vector2.one, new Color(1f, 1f, 1f, Alpha));
+            g.MatSingle.renderQueue = 3600; // 바닐라 PowerOverlayMats 와 같은 순서
+            Graphic = GraphicUtility.WrapLinked(g, LinkDrawerType.TransmitterOverlay);
+        }
+    }
+
     public class Building_RoofSolarPanel : Building
     {
+        // 전력 오버레이(다른 전기 건물 배치·건축 전력 탭)에선 패널을 그리지 않는다 — 지붕 아래 가구·벽이 보여야 배치할 수 있다.
+        // 대신 PrintForPowerGrid 가 전선 무늬를 아주 옅게 찍어 전기가 통하는 자리만 보이게 한다(2026-12-02 사용자).
         private bool ShouldDraw
         {
             get
             {
                 if (GameComponent_RoofSolarView.Show) return true;
-                if (OverlayDrawHandler.ShouldDrawPowerGrid) return true;
                 if (Find.Selector != null && Find.Selector.IsSelected(this)) return true;
                 var dm = Find.DesignatorManager;
                 if (dm?.SelectedDesignator is Designator_Deconstruct) return true;
@@ -27,6 +43,14 @@ namespace GravshipRoofSolar
         // 전력 오버레이의 전송 표시는 Print 가 아니라 PrintForPowerGrid(CompPower.CompPrintForPowerGrid)가 바닐라 그대로 찍는다.
         public override void Print(SectionLayer layer)
         {
+        }
+
+        // 전력 오버레이에서 바닐라는 전송 건물의 모든 칸에 전선 무늬(PowerOverlayMats.LinkedOverlayGraphic)를 찍는다.
+        // 패널은 16칸이 다 전송 칸이라 배 위가 진한 전선 격자로 덮인다 → 같은 무늬를 아주 옅은 재질로 찍는다(FaintWire).
+        // 패널은 ConnectToPower 가 아니고 connectParent 도 없으므로(SpawnSetup 에서 끊음) 바닐라가 찍을 나머지 것도 없다.
+        public override void PrintForPowerGrid(SectionLayer layer)
+        {
+            if (PowerComp != null && PowerComp.TransmitsPowerNow) FaintWire.Graphic.Print(layer, this, 0f);
         }
 
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
