@@ -10,7 +10,7 @@ namespace GravshipRoofSolar
     {
         static HarmonyInit()
         {
-            new Harmony("9ranr11d.GravshipRoofSolar").PatchAll();
+            new Harmony("9ranr11d.GravshipRoofSolar").PatchAll(System.Reflection.Assembly.GetExecutingAssembly());
             // 이 패널 전용 프레임 def(건물마다 따로 생성됨)만 수정: 프레임 동안에도 엄폐·통행비용·식물 방해가 없게
             ThingDef frame = PanelUtil.PanelDef?.frameDef;
             if (frame != null)
